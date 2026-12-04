@@ -3,14 +3,13 @@
 # Run this on gcoon@192.168.1.196
 #
 # Usage:
-#   ./build-podvm.sh                    # Build both payload binaries and QCOW2 image
-#   ./build-podvm.sh binaries           # Build only payload binaries container
-#   ./build-podvm.sh qcow2              # Build only QCOW2 image (requires existing binaries)
+#   ./build-podvm.sh                    # Build QCOW2 image (default)
+#   ./build-podvm.sh qcow2              # Build QCOW2 image from the Red Hat payload image
 #   ./build-podvm.sh qcow2 --skip-upload # Build QCOW2 but skip COS upload
 
 set -e
 
-MODE="${1:-all}"
+MODE="${1:-qcow2}"
 SKIP_UPLOAD="${2:-}"
 
 # Color output
@@ -60,78 +59,6 @@ echo "=========================================="
 echo "Mode: $MODE"
 echo "Timestamp: $(date)"
 echo ""
-
-###########################################
-# FUNCTION: Build Payload Binaries
-###########################################
-build_binaries() {
-    log_info "=== Building Payload Binaries ==="
-    
-    # Navigate to build directory
-    cd ~/gits/ibm_cloud_rhel9/cloud-api-adaptor || {
-        log_error "Build directory not found: ~/gits/ibm_cloud_rhel9/cloud-api-adaptor"
-        exit 1
-    }
-    
-    log_info "Working directory: $(pwd)"
-    
-    # Create secret files
-    echo "$ORG_ID" > org_secret.txt
-    echo "$ACTIVATION_KEY" > key_secret.txt
-    log_info "Secret files created"
-    
-    # Show Dockerfile info
-    log_info "Dockerfile: src/cloud-api-adaptor/podvm/Dockerfile.podvm_binaries.rhel (first 20 lines)"
-    head -20 src/cloud-api-adaptor/podvm/Dockerfile.podvm_binaries.rhel | sed 's/^/  /'
-    echo "  ..."
-    echo ""
-    
-    # Check registry login
-    if podman login --get-login quay.io &>/dev/null; then
-        log_info "Logged into quay.io ✓"
-    else
-        log_warn "Not logged into quay.io - you may need to run: podman login quay.io"
-    fi
-    
-    # Build command
-    log_info "Building payload image: $PAYLOAD_IMAGE"
-    echo ""
-    
-    time podman build \
-        -t "$PAYLOAD_IMAGE" \
-        -f src/cloud-api-adaptor/podvm/Dockerfile.podvm_binaries.rhel \
-        --secret id=org,src=org_secret.txt \
-        --secret id=key,src=key_secret.txt \
-        --build-arg ARCH=x86_64 \
-        .
-    
-    if [ $? -eq 0 ]; then
-        log_info "Payload build SUCCESSFUL ✓"
-        log_info "Image: $PAYLOAD_IMAGE"
-        
-        # Auto-push to registry (skip prompt for 'latest' tag)
-        echo ""
-        if [ "$PAYLOAD_TAG" = "latest" ]; then
-            read -p "Push 'latest' tag to registry? (y/n) " -n 1 -r
-            echo
-            if [[ $REPLY =~ ^[Yy]$ ]]; then
-                log_info "Pushing to registry..."
-                podman push "$PAYLOAD_IMAGE"
-                log_info "Image pushed to registry ✓"
-            fi
-        else
-            # Auto-push candidate and other tags
-            log_info "Pushing to registry..."
-            podman push "$PAYLOAD_IMAGE"
-            log_info "Image pushed to registry ✓"
-        fi
-    else
-        log_error "Payload build FAILED"
-        exit 1
-    fi
-    
-    echo ""
-}
 
 ###########################################
 # FUNCTION: Build QCOW2 Image
@@ -369,22 +296,12 @@ build_qcow2() {
 ###########################################
 
 case "$MODE" in
-    binaries)
-        build_binaries
-        ;;
     qcow2)
-        build_qcow2
-        ;;
-    all)
-        build_binaries
-        echo ""
-        echo "=========================================="
-        echo ""
         build_qcow2
         ;;
     *)
         log_error "Invalid mode: $MODE"
-        echo "Usage: $0 [all|binaries|qcow2]"
+        echo "Usage: $0 [qcow2] [--skip-upload]"
         exit 1
         ;;
 esac
