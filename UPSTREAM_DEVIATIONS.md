@@ -55,6 +55,19 @@ IBM modifications to upstream files live in:
 | O-4 (see DES1) | `luks-scratch/luks-scratch.service` + `luks-scratch/format-scratch.sh` | Removed `Requires=systemd-repart.service`, `After=systemd-repart.service`, `BindsTo=dev-disk-by\x2dpartlabel-scratch.device` from service unit; `format-scratch.sh` now calls `systemd-repart` directly with `--definitions=/usr/lib/repart.d` | System `systemd-repart.service` has a trigger condition: it only runs when dm-verity is active (roothash= in kernel cmdline). With the grub boot mode deviation M, dm-verity IS now active and confirmed on IBM TDX — this deviation is retained as defence-in-depth. Revert when the grub+dm-verity approach is superseded or UKI addon signing is implemented. | Scratch partition is never created; luks-scratch never starts; kata-agent (Requires=luks-scratch) never starts; pod times out. |
 | O-5 (see DES1) | `luks-scratch/luks-scratch.service` | Removed `Wants=kata-agent.service` from service unit | Upstream unit includes `Wants=kata-agent.service` + `Before=kata-agent.service`. The `Wants=` pulls kata-agent in at boot before CDH socket is created (~3s race), causing kata-agent to fail probing CDH and panic at first container pull. | kata-agent starts prematurely at boot, CDH client is uninitialized, kata-agent panics on image pull. Revert condition: upstream drops `Wants=kata-agent.service` or kata-agent no longer probes CDH at startup. |
 | Q | `kickstart`, `verity.sh`, `podvm_maker.sh` | `BOOT_MODE=grub`: new kickstart `rhel10-dm-root-grub.ks` (3-partition: EFI + XBOOTLDR /boot + root), `inject_grub_cmdline()` in verity.sh, no tpm2_pcrextend drop-in | IBM TDX Secure Boot (IBM default db: Microsoft UEFI CA) rejects unsigned addon EFI — see full justification in §Q below | dm-verity never enforced on IBM Cloud TDX |
+| E2 | `coco-components.sh` (rhel10 patch) | `/etc/podvm-build-env` also gets `SSHD_SERVICE=` | `podvm_maker.sh` reads SSHD_SERVICE only from that file (virt-customize `--run` has a clean env). The rhel10 patch wrote only `BOOT_MODE`, so SSHD_SERVICE=false never masked sshd: every RHEL 10 "hardened" image shipped a running sshd (found 2026-11-06 by the new `test_ssh_disabled` test and `verify-qcow2.sh --require-sshd-masked`). Upstream has no podvm-build-env or SSHD handling at all (checked origin/main 2026-11-06). Revert condition: none; IBM-only feature. | Hardened image has sshd running |
+| E3 | `podvm_maker.sh` + `verify-qcow2.sh` (gate 5c) | Installs `/etc/ssh/sshd_config.d/01-no-root-login.conf` (`PermitRootLogin no`) on every build | Pen-test #170 (root SSH). IBM Cloud VPC vendor-data sets `disable_root: false` and writes the instance key into `/root/.ssh/authorized_keys`, overriding the image's `disable_root: true`, so only sshd can enforce it (Lesson 165). Upstream origin/main 14171a8 (fetched 2026-11-10) has no sshd_config handling. Revert condition: none; IBM-only security requirement. | Root can SSH to the VM |
+| Q-mount | `luks-scratch/kata-agent.service.d/10-override.conf` | `ExecStartPre` guards the scratch mount with `grep -q "^/dev/mapper/scratch /run/kata-containers " /proc/mounts \|\| mount ...` instead of upstream's unconditional mount | Idempotent (Lesson 55). Guard MUST test /proc/mounts, NOT `mountpoint -q` (Lesson 111: `/run/kata-containers` is always a bind mountpoint). See section Q-mount | `mountpoint -q` guard => scratch silently never mounted => `overlay ... not supported as upperdir` => every image pull fails |
+| O-6 | `patches/create-scratch.sh` (scratch.conf) | `SizeMinBytes=2G` **floor** added (still NO `SizeMaxBytes`; O-1 stays reverted) | IBM Cloud rounds the boot volume up to a whole GiB; the odd remainder is a tail free area behind the verity partition and repart best-fit put the whole scratch there (34 MiB, Lesson 121) | Scratch silently 34 MiB -> every image pull `No space left on device` |
+| R | `patches/verity.sh` | `shrink_root_to_fit`: e2fsck + resize2fs root to min + 64 MiB, `sfdisk -N` shrink; verity = root/15 + 8 MiB (min 64); `root.conf` pinned; `qemu-img resize --shrink` to root end + verity + `LUKS_MINIMAL_SPACE_MB`(8192) + 2 MiB; `partprobe` after first nbd connect (commit `87db3ad`) | Upstream grows disk by `LUKS_MINIMAL_SPACE_MB`=2500 + 7% and leaves root `--grow` size; root is read-only under dm-verity so free space inside it is wasted | Scratch ~2.3 GiB instead of ~8 GiB; verity hash 717 MiB instead of ~150 |
+| R-2 | `patches/verity.sh` | Target disk size rounded UP to a whole GiB (Lesson 121) | Prevents tail gap on IBM Cloud (see O-6). Upstream rounds only to MiB | Tail gap returns if the O-6 floor is also removed |
+| S | `patches/verity.sh`, `helpers/rhel10-dm-root-grub.ks`, `podvm_maker.sh`, `build-rhel10-overlay.sh` | GRUB boot mode (`BOOT_MODE=grub`): shim+grub chain, XBOOTLDR /boot, `inject_grub_cmdline` instead of UKI verity addon; ESP 256 MiB, /boot 512 MiB (commit `618ae75`). Same change as Q/M above | Secure Boot + dm-verity coexistence: UKI path cannot carry roothash through Secure Boot on IBM Cloud | Falls back to UKI mode, which has the Secure Boot issue (`docs/UKI_SECUREBOOT_COEXISTENCE_PLAN.md`) |
+| T | `scripts/coco/podvm/cis-harden.sh`, `rhel10/scripts/cis-scan.sh`, `cis-dev-loop.sh` | IBM-written (no upstream equivalent): CIS Server L1 hardening tiers (HARDENED=0-4), OpenSCAP scan via local qemu overlay boot, fast virt-customize loop. cis-scan.sh step 3b = runtime smoke gate (scratch mount, overlay upperdir, scratch >= 2 GiB, overlay sized to whole GiB) | Upstream has no CIS hardening or boot-time gate; static gates cannot see mount topology or cloud disk rounding (Lessons 111, 121) | No automated CIS regression / runtime gate |
+| U | `scripts/coco/podvm/install-uptycs.sh`, `services/uptycs-osquery.service` | Uptycs EDR agent integration: installs binary, injects `uptycs-osquery.service`, redirects runtime databases and logs to `/run/uptycs/` (volatile tmpfs) | Uptycs requires write access for osquery sqlite DB and TLS enrollment; dm-verity root is read-only | Uptycs agent crashes on boot under dm-verity |
+| V | `patches/verity.sh`, `podvm_maker.sh` | BLS kernel cmdline: `systemd.verity_root_options=panic-on-corruption` and `systemd.volatile=overlay` | Upstream sets neither; default logs the error without halting | Root fs tampering fails silently without kernel panic |
+| W | `cis-harden.sh` (batches `cfg logs tmp fw sha1 jlog rsys zone`), `build-rhel10-overlay.sh` base choice | 2026-11-19/20 Tenable-driven image changes (see section "CIS: Tenable-driven additions"); hardened builds start from `rhel10-grub-base-jr-20261026.qcow2` | Tenable CIS RHEL 10 v1.0.1 L1 scan of `rhel10-hardened-2026111817` had 16 FAILED | Tenable findings return. Open and waived: #2/#11 (kata runtime files), #12/#16 (IPv4 forwarding) |
+| X | `verify-qcow2.sh` (gate [5e]), `helpers/rebuild-base-rhel10.sh`, `patches/verity.sh` | `[5e]` asserts the Tenable fixes on the finished image (tier-aware); `cis-tenable-check.sh` replays Tenable's commands in a booted guest; boot mode now DEFAULTS to `grub` in `verify-qcow2.sh`, `rebuild-base-rhel10.sh` and `verity.sh` (was `uki`). UKI stays selectable with `--boot-mode uki` for RHEL 9 | RHEL 10 images are always grub (see S). A default that needs a flag gave wrong results when run by hand (2026-11-20) | Gate misreads a RHEL 10 image as UKI unless the flag is typed |
+| Y | `podvm_maker.sh`, `verify-qcow2.sh` (gate [5f]) | 2026-11-23 pen test 22948: `process-user-data.service.d/20-umask.conf` `UMask=0077`; mask `rhsmcertd`, `fwupd`, `fwupd-refresh`, `bluetooth` in all tiers; `30-chmod-peerpod.conf`, `30-entitlement-key-0600.conf`, 0600 write in `provision-uptycs.sh`. See section "Pen test 22948 image fixes" | CAA `provision.go` still writes 0644 at origin/main (2026-11-23), so `apf.json`/`auth.json` are world-readable; units are not needed on a VM | Issues #166 and #169 return; gate `[5f]` fails. Revert the drop-in when upstream writes 0600 |
 | CIS | `scripts/coco/podvm/cis-harden.sh` (new, IBM-only) + `HARDENED=1` hook in `patches/coco-components.sh` | CIS L1 Server "safe tier" hardening run via `virt-customize --run` before verity (so covered by roothash). Only when `HARDENED=1` | Upstream `coco-podvm-scripts` has no CIS hardening; Tenable/Nessus CIS scan failures (see `rhel10-experimental/NESSUS_CIS_REVIEW.md`) | Hardened image fails CIS scan items it was built to fix |
 
 ---
@@ -680,6 +693,50 @@ Build chain change: hardened builds for this fix start from `rhel10-grub-base-jr
 **Why**: IBM requires Uptycs EDR on all peer pod VMs. Upstream has no hook for extra payloads.
 
 **Revert condition**: never (IBM-specific). If upstream adds an extra-payload hook, move to that.
+
+
+## Q-mount: `kata-agent.service.d/10-override.conf` — idempotent scratch mount guard (Lessons 55, 111)
+
+Folded in from the former `rhel10-experimental/UPSTREAM_DEVIATIONS.md` (2026-12-14). Not the same as section Q above (grub boot mode).
+
+### Files changed
+- `scripts/coco/podvm/luks-scratch/etc/systemd/system/kata-agent.service.d/10-override.conf`
+- `scripts/coco/podvm/podvm_maker.sh` (sed edit of the extracted drop-in + fallback heredoc)
+- `scripts/coco/podvm/script-disk-mods.sh` (fallback heredoc)
+
+**Upstream** (`coco-podvm-scripts` `origin/main`, fetched 2026-11-04):
+```ini
+ExecStartPre=sh -c '[ -b /dev/mapper/scratch ] && mount /dev/mapper/scratch /run/kata-containers'
+```
+
+**Ours:**
+```ini
+ExecStartPre=sh -c 'mkdir -p /run/kata-containers && [ -b /dev/mapper/scratch ] && (grep -q "^/dev/mapper/scratch /run/kata-containers " /proc/mounts || mount /dev/mapper/scratch /run/kata-containers)'
+```
+
+**Why we differ:**
+1. *Idempotence (Lesson 55).* kata-agent has `Restart=on-failure`; on restart the unconditional `mount` fails with `already mounted` and the unit flaps. Upstream does not hit this because it does not restart the agent the way our drop-in does.
+2. *The guard must be `/proc/mounts`, not `mountpoint -q` (Lesson 111).* The base images (RHEL 9 and RHEL 10) ship `run-kata\x2dcontainers.mount` (`What=/kata-containers Where=/run/kata-containers Type=none Options=bind`; upstream CAA ships the same file under `podvm/files/etc/systemd/system/`). `/run/kata-containers` is therefore **always** a mountpoint before this `ExecStartPre` runs, so a `mountpoint -q` guard is always true and the scratch mount is silently skipped. `/run/kata-containers` then shows the root volatile overlay and image-rs fails with `overlay: filesystem on .../upperdir not supported as upperdir` ("Failed to create bundle").
+3. `mkdir -p` is redundant with `kata-agent.service`'s own `ExecStartPre=mkdir -p` and the bind unit; harmless, kept.
+
+**Mount topology (verified live 2026-11-04, local qemu boots):**
+- RHEL 9 (`main`, image `rhel97-2026110202`): scratch is mounted on `/kata-containers` (the bind **source**), guard `mountpoint -q /kata-containers`; `/run/kata-containers` shows scratch via the bind (write to `/run/kata-containers` grows `/dev/mapper/scratch`). This works and is intentionally NOT changed.
+- RHEL 10 (`rhel10` branch): scratch is mounted directly on `/run/kata-containers` (matches upstream), stacked over the bind; `findmnt -no SOURCE /run/kata-containers` = `overlay[/kata-containers] /dev/mapper/scratch`; overlay mount with upperdir there succeeds.
+- Both are correct; they are different spellings of the same effect. Do not "unify" without re-running the runtime check below.
+
+**Required runtime invariant (not just unit text):** `findmnt -no SOURCE /run/kata-containers` must include `/dev/mapper/scratch`. Text-only assertions on the drop-in (what `build-rhel10-overlay.sh` and `podvm_maker.sh` can check) are necessary but NOT sufficient — Lesson 110's text passed every static gate and shipped a non-functional image.
+
+**Revert condition:** Upstream makes the mount idempotent itself, or removes/changes the `run-kata\x2dcontainers.mount` bind unit. Re-check with `git -C ibm_cloud_rhel9/upstream-repos/coco-podvm-scripts fetch origin` before each audit.
+
+---
+
+## R / R-2 / S / T / O-6 — Session 40 completion notes (2026-11-05)
+
+Folded in from the former `rhel10-experimental/UPSTREAM_DEVIATIONS.md` (2026-12-14). Summary-table rows for R, R-2, S, T, O-6 are above. S (grub boot mode) is described in section Q.
+
+Upstream re-fetched 2026-11-05 (`coco-podvm-scripts` origin/main 9e9feb0): upstream `verity.sh` still uses `LUKS_MINIMAL_SPACE_MB=2500`, `resize_disk` rounds only to MiB, `SizeMinBytes=64M`/`SizeMaxBytes` on verity.conf, root.conf `SizeMaxBytes=${current_size}`; no scratch floor, no GiB rounding, no shrink, no grub mode, no CIS tooling. None of these deviations are fixed upstream; none reverted.
+
+**O-6 / R-2 detail (Lesson 121).** What upstream does: scratch (`trusted_store`, opt-in) from whatever free space exists; disk sized in MiB. What we do: root|8 GiB gap|verity at disk end (verity placed last because root is pinned), disk rounded up to whole GiB, scratch floor 2 GiB. Why: on a boot volume 34 MiB bigger than the image, repart saw 2 free areas (8 GiB middle, 34 MiB tail) and best-fit chose the tail. Measured on the 0404 image: 8 GiB scratch at image size, 34 MiB at 11 GiB. **Not a revert of O-1**: O-1 was a cap (`SizeMaxBytes`) that caused ENOSPC; O-6 is a floor (`SizeMinBytes`) and no cap exists. Revert condition: repart gains a "largest free area" allocation policy, or verity is placed adjacent to root so only one free area can exist.
 
 ---
 
