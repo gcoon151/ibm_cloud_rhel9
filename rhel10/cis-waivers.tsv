@@ -1,0 +1,3 @@
+rule_id	reason
+sysctl_net_ipv4_conf_all_forwarding	PCE-1: kata/CNI needs IPv4 forwarding in the pod VM (docs/CIS_COMPLIANCE_AND_PCE_REPORT.md)
+sysctl_net_ipv4_conf_default_forwarding	PCE-1: same

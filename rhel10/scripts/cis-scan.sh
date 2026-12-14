@@ -172,9 +172,12 @@ for f in results.xml report.html oscap.out fix.sh; do
 done
 
 echo "--- 6. summarise ---"
-python3 - "$OUT" <<'PY'
+WAIVERS="${CIS_WAIVERS:-${REPO_ROOT}/rhel10/cis-waivers.tsv}"
+[[ -f "$WAIVERS" ]] || { echo "ERROR: waiver file missing: $WAIVERS" >&2; exit 17; }
+python3 - "$OUT" "$WAIVERS" <<'PY'
 import sys, xml.etree.ElementTree as ET, collections
 out = sys.argv[1]
+waived = {l.split("\t")[0] for l in open(sys.argv[2]).read().splitlines()[1:] if l.strip()}
 root = ET.parse(out + "/results.xml").getroot()
 ns = {"x": root.tag.split("}")[0].strip("{")}
 counts = collections.Counter(); fails = []
@@ -186,8 +189,19 @@ for rr in root.iter("{%s}rule-result" % ns["x"]):
 with open(out + "/failures.tsv", "w") as f:
     f.write("rule_id\tseverity\n")
     for rid, sev in sorted(fails): f.write(f"{rid}\t{sev}\n")
+unwaived = [(r, s) for r, s in sorted(fails) if r not in waived]
+with open(out + "/unwaived.tsv", "w") as f:
+    f.write("rule_id\tseverity\n")
+    for rid, sev in unwaived: f.write(f"{rid}\t{sev}\n")
 line = f"pass={counts['pass']} fail={counts['fail']} notapplicable={counts['notapplicable']} error={counts['error']} notchecked={counts['notchecked']} unknown={counts['unknown']}"
 open(out + "/summary.txt", "w").write(line + "\n")
 print(line)
+print(f"UNWAIVED={len(unwaived)} " + " ".join(r for r, _ in unwaived))
 PY
 echo "✓ results in $OUT"
+# Release gate: with CIS_ENFORCE=1 any failing rule that is not in the waiver file fails the scan (exit 18).
+# Dev loops leave it unset so they can iterate on failures.
+if [[ "${CIS_ENFORCE:-0}" = 1 ]] && [[ $(wc -l < "$OUT/unwaived.tsv") -gt 1 ]]; then
+    echo "ERROR: unwaived CIS failures (see $OUT/unwaived.tsv)" >&2
+    exit 18
+fi
