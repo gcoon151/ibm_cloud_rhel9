@@ -457,6 +457,7 @@ echo "sha1_left=$(awk -F= "(\$1~/(hash|sign)/ && \$2~/SHA1/ && \$2!~/^[ ]*-[ ]*(
 echo "varlog_open=$(find /var/log -type f ! -name "lastlog*" ! -name "wtmp*" ! -name "btmp*" ! -name README -perm /0137 | tr "\n" " ")"
 echo "tmpfiles_rhsm=$(test -f /etc/tmpfiles.d/cis-varlog.conf && echo y || echo n)"
 echo "rsys_omfwd=$(grep -rhE "action\(type=\"omfwd\"" /etc/rsyslog.conf /etc/rsyslog.d 2>/dev/null | wc -l)"
+echo "rsys_imtcp=$(grep -rhE "^[[:space:]]*(module\(load=\"?imtcp\"?\)|input\(type=\"?imtcp\"?|[$]ModLoad[[:space:]]+imtcp|[$]InputTCPServerRun)" /etc/rsyslog.conf /etc/rsyslog.d 2>/dev/null | wc -l)"
 echo "jup_enabled=$(test -L /etc/systemd/system/multi-user.target.wants/systemd-journal-upload.service && echo y || echo n)"
 echo "jup_masked=$(readlink /etc/systemd/system/systemd-journal-upload.service 2>/dev/null)"
 echo "jsink_enabled=$(test -L /etc/systemd/system/multi-user.target.wants/podvm-journal-sink.service && echo y || echo n)"
@@ -489,6 +490,7 @@ else
             "$([[ $(cisfact jup_enabled) == y && -z $(cisfact jup_masked) && $(cisfact jsink_enabled) == y ]] && echo 1)" \
             "upload_wants=$(cisfact jup_enabled) masked='$(cisfact jup_masked)' sink=$(cisfact jsink_enabled)"
         cischk "#5 rsyslog has an omfwd action" "$([[ "$(cisfact rsys_omfwd)" =~ ^[0-9]+$ && "$(cisfact rsys_omfwd)" -ge 1 ]] && echo 1)" "omfwd count '$(cisfact rsys_omfwd)'"
+        cischk "6.2.3.7 rsyslog has no imtcp module/input (not configured to receive)" "$([[ "$(cisfact rsys_imtcp)" == 0 ]] && echo 1)" "imtcp lines '$(cisfact rsys_imtcp)'"
     fi
     if [[ "${CIS_LEVEL_N:-0}" -ge 2 ]]; then
         cischk "#4 pwquality minlen >= 15" "$([[ $(cisfact minlen) =~ ^minlen=(1[5-9]|[2-9][0-9])$ ]] && echo 1)" "got '$(cisfact minlen)'"

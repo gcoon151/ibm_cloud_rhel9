@@ -24,7 +24,7 @@ case "$LEVEL" in 1|2|3|4) ;; *) echo "ERROR: bad CIS level '$LEVEL'" >&2; exit 1
 #   fw   = #10 firewalld loopback anti-spoof rich rules
 #   sha1 = #15 NO-SHA1 crypto sub-policy
 #   jlog = #8/#14 systemd-journal-upload enabled+active, fed by a loopback journal sink (needs systemd-journal-remote in the base)
-#   rsys = #5 rsyslog omfwd authpriv -> 127.0.0.1:514 with a loopback imtcp listener that retains it
+#   rsys = #5 rsyslog omfwd authpriv -> 127.0.0.1:514 (staged, rsyslog disabled; NO imtcp listener, CIS 6.2.3.7 fails on any imtcp line)
 #   zone = CIS 4.1.7: remove ssh/cockpit/dhcpv6-client from the public zone (hardened builds have sshd masked)
 # Only cis-dev-loop.sh / cis-scan.sh set anything other than "all".
 BATCHES=$(cat /tmp/cis-batches 2>/dev/null || echo all); rm -f /tmp/cis-batches
@@ -229,23 +229,21 @@ fi
 # batch rsys (#5 CIS 6.2.3.6, 2026-11-20): the audit wants an rsyslog omfwd action in the config. rsyslog stays DISABLED: CIS 6.2.1.4
 # (OpenSCAP ensure_journald_and_rsyslog_not_active_together) needs exactly ONE logging system active, and journald + journal-upload
 # (batch jlog, #14) is that one. Enabling rsyslog as well failed 6.2.1.4 in the oscap1 run (2026-11-20) and would also pull in the
-# rsyslog-in-use CIS rules (journald ForwardToSyslog etc.). So this is a staged config: if someone switches to rsyslog it forwards
-# authpriv to a loopback listener that retains it in /var/log/remote/auth.log (0640 root). Logs do NOT leave the VM (see batch jlog).
+# rsyslog-in-use CIS rules (journald ForwardToSyslog etc.). So this is a staged config containing ONLY the omfwd action.
+# 2026-12-10: the first version also staged an imtcp listener on 127.0.0.1:514 so the omfwd action had somewhere to land. Tenable
+# 6.2.3.7 ("rsyslog not configured to receive remote logs") FAILS on any `module(load="imtcp")` / `input(type="imtcp"` line, loopback
+# or not (Tenable scan of rhel10-hardened-2026112319). Tenable 6.2.3.6 matches only `action(... target="...")`, so the listener was
+# never needed. Do NOT add an imtcp module/input here. Logs do NOT leave the VM (see batch jlog); the action is staged, not live.
 if want rsys; then
-    mkdir -p /var/log/remote /etc/rsyslog.d
-    chmod 750 /var/log/remote
+    mkdir -p /etc/rsyslog.d
     printf '%s\n' \
-        '# CIS 6.2.3.6: forward authentication messages (omfwd) to the loopback listener below, which retains them.' \
-        'module(load="imtcp")' \
-        'ruleset(name="loopback_in") {' \
-        '    action(type="omfile" file="/var/log/remote/auth.log" fileCreateMode="0640" dirCreateMode="0750")' \
-        '}' \
-        'input(type="imtcp" address="127.0.0.1" port="514" ruleset="loopback_in")' \
+        '# CIS 6.2.3.6: forward authentication messages (omfwd). Staged only; rsyslog is disabled. No imtcp (CIS 6.2.3.7).' \
         'authpriv.* action(type="omfwd" target="127.0.0.1" port="514" protocol="tcp"' \
         '           action.resumeRetryCount="100" queue.type="LinkedList" queue.size="1000")' \
         > /etc/rsyslog.d/90-cis-remote.conf
     chmod 644 /etc/rsyslog.d/90-cis-remote.conf
     grep -q 'type="omfwd"' /etc/rsyslog.d/90-cis-remote.conf
+    ! grep -rqE '^[[:space:]]*(module\(load="?imtcp"?\)|input\(type="?imtcp"?|[$]ModLoad[[:space:]]+imtcp|[$]InputTCPServerRun)' /etc/rsyslog.conf /etc/rsyslog.d || { echo "ERROR: imtcp present in rsyslog config (CIS 6.2.3.7)" >&2; exit 1; }
     systemctl disable rsyslog.service >/dev/null 2>&1 || true
     [ ! -e /etc/systemd/system/multi-user.target.wants/rsyslog.service ] || { echo "ERROR: rsyslog still enabled" >&2; exit 1; }
     DONE+=(rsyslog-omfwd-staged-disabled)

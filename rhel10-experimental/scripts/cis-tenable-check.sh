@@ -100,6 +100,9 @@ chk "#14-upload-active" "is-active=$(systemctl is-active systemd-journal-upload.
 # #5 CIS 6.2.3.6: an rsyslog omfwd action (new format) or an @@host line (old format) in rsyslog.conf / rsyslog.d
 chk "#5-rsyslog-omfwd" "no omfwd action in /etc/rsyslog.conf or /etc/rsyslog.d (new format) and no @@host line (old format)" \
     bash -c 'grep -rhEq "action\(type=\"omfwd\"|^[^#]*@@" /etc/rsyslog.conf /etc/rsyslog.d'
+# CIS 6.2.3.7: rsyslog must not receive remote logs. Tenable fails on any of these (regexes taken from the 2026-12-09 scan output).
+chk "6.2.3.7-rsyslog-no-imtcp" "imtcp module/input or legacy ModLoad/InputTCPServerRun present in rsyslog config" \
+    bash -c '! grep -rqE "^[[:space:]]*(module\(load=\"?imtcp\"?\)|input\(type=\"?imtcp\"?|[$]ModLoad[[:space:]]+imtcp|[$]InputTCPServerRun)" /etc/rsyslog.conf /etc/rsyslog.d'
 
 # #12/#16 forwarding (expected to be handled by the fwd batch, or listed as waiver)
 res INFO "#12-all.forwarding" "$(sysctl -n net.ipv4.conf.all.forwarding)"
