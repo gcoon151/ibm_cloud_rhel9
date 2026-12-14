@@ -14,7 +14,9 @@ SCRIPT_FOLDER=$(realpath $SCRIPT_FOLDER)
 
 PODVM_BINARY_DEF=quay.io/redhat-user-workloads/ose-osc-tenant/osc-podvm-payload@sha256:5ddecbd46f55aec869ef0007a75c2fd661c06c9b1fa68da9177f69be065ec689
 PODVM_BINARY_LOCATION_DEF=/podvm-binaries.tar.gz
-PAUSE_BUNDLE_DEF=quay.io/redhat-user-workloads/ose-osc-tenant/osc-podvm-payload@sha256:15d70ba45e3263be545254060674e93fbdef3922480f9c3c80381c599ca1cb67
+# IBM MOD: the pause bundle comes from the SAME payload image as the binaries (default = PODVM_BINARY, see below),
+# as in Red Hat's konflux/Dockerfile (COPY --from=payload /pause-bundle.tar.gz). Upstream's separate Konflux dev
+# default (quay.io/redhat-user-workloads/...@sha256:15d70ba4..., June 2026) shipped in every image until 2026-12-14.
 PAUSE_BUNDLE_LOCATION_DEF=/pause-bundle.tar.gz
 
 function local_help()
@@ -29,7 +31,7 @@ function local_help()
     echo "ARTIFACTS_FOLDER:      optional  - where the podvm binaries and pause bundle are. Default $SCRIPT_FOLDER/coco/podvm"
     echo "PODVM_BINARY:          optional - registry containing podvm binary. Default:$PODVM_BINARY_DEF "
     echo "PODVM_BINARY_LOCATION: optional - location in container containing podvm binary. Default: $PODVM_BINARY_LOCATION_DEF"
-    echo "PAUSE_BUNDLE:          optional - registry containing pause bundle. Default: $PAUSE_BUNDLE_DEF"
+    echo "PAUSE_BUNDLE:          optional - registry containing pause bundle. Default: PODVM_BINARY (same payload image)"
     echo "PAUSE_BUNDLE_LOCATION: optional - location in container containing pause bundle. Default: $PAUSE_BUNDLE_LOCATION_DEF"
     echo "ROOT_PASSWORD:         optional - set root's password. Default: disabled"
 }
@@ -37,7 +39,7 @@ function local_help()
 PODVM_BINARY=${PODVM_BINARY:-"$PODVM_BINARY_DEF"}
 PODVM_BINARY_LOCATION=${PODVM_BINARY_LOCATION:-"$PODVM_BINARY_LOCATION_DEF"}
 
-PAUSE_BUNDLE=${PAUSE_BUNDLE:-"$PAUSE_BUNDLE_DEF"}
+PAUSE_BUNDLE=${PAUSE_BUNDLE:-"$PODVM_BINARY"}
 PAUSE_BUNDLE_LOCATION=${PAUSE_BUNDLE_LOCATION:-"$PAUSE_BUNDLE_LOCATION_DEF"}
 
 ARTIFACTS_FOLDER=${ARTIFACTS_FOLDER:-"$SCRIPT_FOLDER/coco/podvm"}

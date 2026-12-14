@@ -355,10 +355,9 @@ cp "${BASE_QCOW2}" "${OUTPUT_QCOW2}"
 
 export QCOW2="${OUTPUT_QCOW2}"
 export PODVM_BINARY="registry.redhat.io/openshift-sandboxed-containers/osc-podvm-payload-rhel9:${PAYLOAD_TAG}"
-# Fix 3: pull pause bundle from the same released payload image (digest-pinned), not the
-# upstream Konflux dev build (quay.io/redhat-user-workloads/...) that PAUSE_BUNDLE_DEF
-# defaults to in coco-components.sh. The released payload contains /pause-bundle.tar.gz too.
-export PAUSE_BUNDLE="${PODVM_BINARY_DIGEST_FOR_INJECT}"
+# The pause bundle comes from the same payload image as the binaries: patches/coco-components.sh defaults
+# PAUSE_BUNDLE to PODVM_BINARY. (The earlier "export PAUSE_BUNDLE" here never reached the build container,
+# because example_run.sh does not forward it; Step 5b2 now proves what is in the image.)
 export SSHD_SERVICE="${SSHD_SERVICE}"
 export NVIDIA_DRIVER_VERSION=""
 export DEBUG_BUILD="${DEBUG_BUILD:-}"
@@ -372,7 +371,7 @@ export ACTIVATION_KEY ORG_ID
 # build). Export here for example_run.sh env consistency only — the container uses the baked value.
 export PODVM_BINARY_DIGEST="${PODVM_BINARY_DIGEST_FOR_INJECT}"
 echo "  PODVM_BINARY_DIGEST (already baked in Step 2): ${PODVM_BINARY_DIGEST}"
-echo "  PAUSE_BUNDLE (from released payload): ${PAUSE_BUNDLE}"
+echo "  Pause bundle: from ${PODVM_BINARY} (same payload image as the binaries)"
 
 cd "${COCO_SCRIPTS_DIR}"
 bash example_run.sh "${OUTPUT_QCOW2}"
@@ -509,6 +508,14 @@ echo "        (Wire RCAR protocol version is 0.4.0 for 1.13.1 — verified from 
 
 rm -rf "${CDH_TMPDIR}"
 echo "✓ CDH binary identity verified (mtime + sha256)"
+
+# ---------------------------------------------------------------------------
+# STEP 5b2: Assert the pause bundle in the QCOW2 is byte-identical to the payload image's own
+# ---------------------------------------------------------------------------
+echo ""
+echo "--- Step 5b2: Verifying pause bundle comes from ${PODVM_BINARY_DIGEST_FOR_INJECT} ---"
+bash "${REPO_ROOT}/rhel10/scripts/check-pause-bundle.sh" "${OUTPUT_QCOW2}" "${PODVM_BINARY_DIGEST_FOR_INJECT}" \
+    || { echo "ERROR: Step 5b2: pause bundle in the image is not the payload's. Do not upload." >&2; exit 1; }
 
 # ---------------------------------------------------------------------------
 # STEP 5c: Verify SELinux labels on critical binaries via guestfish getxattr

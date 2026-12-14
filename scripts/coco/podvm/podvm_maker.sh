@@ -654,8 +654,10 @@ else
     echo "RHEL 9 build: skipping strict PODVM_BINARY_DIGEST validation (value: '${PAYLOAD_DIGEST}')"
 fi
 
-# PAUSE_BUNDLE is exported by build-rhel10-overlay.sh Step 4 (Fix 3).
-PAUSE_BUNDLE_IMAGE="${PAUSE_BUNDLE:-unknown}"
+# The pause bundle is taken from the same payload image as the binaries (patches/coco-components.sh).
+# virt-customize --run has a clean env, so PAUSE_BUNDLE is not visible here; record the payload digest.
+# build-rhel10-overlay.sh Step 5b2 (check-pause-bundle.sh) proves the bundle in the image is that payload's.
+PAUSE_BUNDLE_IMAGE="${PAUSE_BUNDLE:-${PAYLOAD_DIGEST}}"
 
 cat > /etc/podvm-version.json << MANIFEST
 {
