@@ -6,7 +6,7 @@
 # Designed to run on the RHEL 9 build host (gcoon@192.168.1.196).
 #
 # Usage:
-#   ./rhel10-experimental/scripts/build-rhel10-overlay.sh <path-to-base.qcow2>
+#   ./rhel10/scripts/build-rhel10-overlay.sh <path-to-base.qcow2>
 #
 # Required env vars (or set in .env at repo root):
 #   RH_USERNAME        registry.redhat.io username
@@ -60,7 +60,7 @@ OUTPUT_DIR="/var/lib/libvirt/images/rhel10"
 OUTPUT_QCOW2="${OUTPUT_DIR}/${OUTPUT_PREFIX}-${DATE}.qcow2"
 # Log file alongside the image — tied to the same date serial.
 BUILD_LOG="${OUTPUT_DIR}/${OUTPUT_PREFIX}-build-${DATE}.log"
-COCO_SCRIPTS_DIR="${REPO_ROOT}/rhel10-experimental/coco-podvm-scripts"
+COCO_SCRIPTS_DIR="${REPO_ROOT}/rhel10/coco-podvm-scripts"
 COS_BUCKET="coon-coco-us-east"
 COS_REGION="us-east"
 
@@ -275,9 +275,9 @@ echo "✓ Nessus disk preparation and agent services staged"
 # example_run.sh — adds -v /boot:/boot:ro and -v /dev:/dev (fixes supermin kernel lookup on Ubuntu)
 cp "${REPO_ROOT}/scripts/coco/podvm/example_run.sh"      "${COCO_SCRIPTS_DIR}/"
 # IBM patches to upstream coco-podvm-scripts files — tracked in repo, applied on top of
-# the upstream clone every build. See rhel10-experimental/UPSTREAM_DEVIATIONS.md entries
+# the upstream clone every build. See UPSTREAM_DEVIATIONS.md entries
 # 9, 10, 11 for rationale. Never edit the upstream clone directly on the build host.
-PATCHES_DIR="${REPO_ROOT}/rhel10-experimental/scripts/patches"
+PATCHES_DIR="${REPO_ROOT}/rhel10/scripts/patches"
 cp "${PATCHES_DIR}/verity.sh"               "${COCO_SCRIPTS_DIR}/scripts/verity/verity.sh"
 cp "${PATCHES_DIR}/coco-components.sh"      "${COCO_SCRIPTS_DIR}/scripts/coco/coco-components.sh"
 # B1 fix: replace upstream create-verity-podvm.sh (EXIT trap always exits 0) with
@@ -555,7 +555,7 @@ echo "✓ SELinux labels verified in QCOW2"
 # ---------------------------------------------------------------------------
 # STEP 5d: Assert create-scratch.sh in the image has the pbkdf2 optimisation.
 # This catches the case where the wrong tree (RHEL 9 / ibm_cloud_rhel9/scripts/coco/podvm/luks-scratch/)
-# was edited instead of rhel10-experimental/scripts/patches/create-scratch.sh.
+# was edited instead of rhel10/scripts/patches/create-scratch.sh.
 # ---------------------------------------------------------------------------
 echo ""
 echo "--- Step 5d: Verifying create-scratch.sh optimisation is baked into image ---"
@@ -578,7 +578,7 @@ else
     if ! echo "${SCRATCH_SH}" | grep -q -- '--pbkdf pbkdf2'; then
         echo "ERROR: create-scratch.sh in image does NOT contain '--pbkdf pbkdf2'" >&2
         echo "       The wrong tree was likely edited (ibm_cloud_rhel9/scripts/coco/podvm/luks-scratch/" >&2
-        echo "       instead of rhel10-experimental/scripts/patches/create-scratch.sh)." >&2
+        echo "       instead of rhel10/scripts/patches/create-scratch.sh)." >&2
         echo "       See BUILD_ARCHITECTURE.md ⚠️ CRITICAL callout." >&2
         exit 1
     fi

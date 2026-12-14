@@ -3,7 +3,7 @@
 # rebuild-base-rhel10.sh  —  Layer 1 of 3: Build RHEL 10 base QCOW2 from ISO
 #
 # Upstream reference: coco-podvm-scripts/helpers/rhel10-dm-root.ks
-# Deviations: see rhel10-experimental/UPSTREAM_DEVIATIONS.md
+# Deviations: see UPSTREAM_DEVIATIONS.md
 #
 # Produces a date-stamped, read-only base QCOW2:
 #   /var/lib/libvirt/images/rhel10/rhel10-ks-base-YYYYMMDD.qcow2      (uki mode)
@@ -94,7 +94,7 @@ if [[ -f "${OUTPUT_IMAGE}" ]]; then
     echo "       bases are immutable. To rebuild, delete or rename the existing" >&2
     echo "       file first, then re-run." >&2
     echo "       If you want to reuse today's base for an overlay build, run:" >&2
-    echo "         bash rhel10-experimental/scripts/build-rhel10-overlay.sh ${OUTPUT_IMAGE}" >&2
+    echo "         bash rhel10/scripts/build-rhel10-overlay.sh ${OUTPUT_IMAGE}" >&2
     exit 1
 fi
 
@@ -326,4 +326,4 @@ echo "  Built:        $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "================================================================="
 echo ""
 echo "Next step — run the overlay build against this base:"
-echo "  BOOT_MODE=${BOOT_MODE} bash rhel10-experimental/scripts/build-rhel10-overlay.sh ${OUTPUT_IMAGE}"
+echo "  BOOT_MODE=${BOOT_MODE} bash rhel10/scripts/build-rhel10-overlay.sh ${OUTPUT_IMAGE}"

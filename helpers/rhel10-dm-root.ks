@@ -1,7 +1,7 @@
 # Kickstart for creating a RHEL 10 peer pod base QCOW2  —  Layer 1 of 3
 #
 # Upstream reference: coco-podvm-scripts/helpers/rhel10-dm-root.ks
-# Deviations from upstream and rationale: rhel10-experimental/UPSTREAM_DEVIATIONS.md
+# Deviations from upstream and rationale: UPSTREAM_DEVIATIONS.md
 #   Key deviations: %pre partition pre-creation (#3), no WALinuxAgent (#4), no kdump (#5)
 #   Deviation #14 (rhsm-rw partition) REMOVED: vendor-data is disabled by deviation #15
 #   so nothing writes RHSM state at boot. /var/lib/rhsm is now a tmpfs like /etc/rhsm.
@@ -71,7 +71,7 @@ poweroff
 # Partition layout — Anaconda auto-create, then fix GUIDs in %post.
 # NOTE: %pre sfdisk + --onpart was tried in run B-1 and caused Anaconda to
 # stall (52KB written in 30 min). Reverted to upstream pattern for B-2.
-# See rhel10-experimental/BUILD_BASELINE.md Run B-1 for details.
+# See BUILD_BASELINE.md (removed; see git history) Run B-1 for details.
 #
 # Partition layout: two partitions only — EFI + root (--grow).
 # No rhsm-rw partition: deviation #14 removed because deviation #15 disables

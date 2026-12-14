@@ -5,7 +5,7 @@
 #
 # TIERS (cumulative). Level is read from /tmp/cis-level (written by coco-components.sh / cis-dev-loop.sh
 # from HARDENED=1..4; default 1). Each tier is validated (cis-scan + test-podvm) before the next is added,
-# so a regression is attributable to ONE tier. See rhel10-experimental/LESSONS_LEARNED_2026-10-13.md Lesson 93
+# so a regression is attributable to ONE tier. See docs/lessons-learned/LESSONS_LEARNED_2026-10-13.md (EDR workspace) Lesson 93
 # and ibm_cloud_rhel9/UPSTREAM_DEVIATIONS.md (CIS section) for the reason behind every setting.
 #   1 = safe config (banners, modules, coredump, sysctl subset, cron, umask/TMOUT, journald, sshd tuning, perms)
 #   2 = access control (sudo, PAM/authselect, su wheel, PermitRootLogin/AllowUsers, aging, crypto policy)

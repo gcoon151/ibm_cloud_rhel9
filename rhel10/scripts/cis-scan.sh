@@ -6,7 +6,7 @@
 # The QCOW2 is never modified: the guest boots from a throw-away qcow2 backing-file overlay.
 # Nothing the scan installs (openscap, scap-security-guide) or registers survives.
 #
-# Usage:   bash rhel10-experimental/scripts/cis-scan.sh /path/to/image.qcow2 [profile]
+# Usage:   bash rhel10/scripts/cis-scan.sh /path/to/image.qcow2 [profile]
 # Needs:   .env at repo root with ORG_ID + ACTIVATION_KEY (RHSM; read via stdin, never logged)
 # Output:  cis_results/<image-name>/{results.xml,report.html,oscap.out,failures.tsv,summary.txt}
 # Time:    ~10 min (boot ~1 min, dnf install ~2 min, oscap ~3-5 min)
@@ -135,7 +135,7 @@ echo "  ✓ scratch size: $(( SCRATCH_BYTES / 1048576 )) MiB (>= 2048 MiB)"
 # Optional: Tenable-equivalent checks + runtime regression checks (cis-tenable-check.sh), piped over stdin.
 if [[ "${CIS_TENABLE:-0}" == "1" ]]; then
     echo "--- 3c. Tenable-equivalent + runtime regression checks ---"
-    rsh "$SUDO bash -s" < "${REPO_ROOT}/rhel10-experimental/scripts/cis-tenable-check.sh" > "$OUT/tenable-eq.txt" 2>&1 || true
+    rsh "$SUDO bash -s" < "${REPO_ROOT}/rhel10/scripts/cis-tenable-check.sh" > "$OUT/tenable-eq.txt" 2>&1 || true
     grep -aE '^(FAIL|INFO|TENABLE_EQ)' "$OUT/tenable-eq.txt" || { echo "ERROR: tenable-eq.txt has no result lines" >&2; tail -5 "$OUT/tenable-eq.txt" >&2; exit 17; }
     if [[ "${CIS_SKIP_OSCAP:-0}" == "1" ]]; then echo "✓ CIS_SKIP_OSCAP=1: skipping OpenSCAP; results in $OUT/tenable-eq.txt"; exit 0; fi
 fi

@@ -1,6 +1,6 @@
 # Kickstart for creating a RHEL 10 peer pod base QCOW2 (GRUB-based) — Layer 1 of 3
 #
-# Reference: rhel10-experimental/UKI_SECUREBOOT_COEXISTENCE_PLAN.md
+# Reference: docs/UKI_SECUREBOOT_COEXISTENCE_PLAN.md (EDR workspace)
 #
 # Produces a Red Hat-signed GRUB boot chain, dm-verity-ready base image.
 # Partition layout:

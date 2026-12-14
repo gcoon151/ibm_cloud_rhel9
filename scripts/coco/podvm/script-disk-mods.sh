@@ -3,7 +3,7 @@
 # script-disk-mods.sh — CoCo overlay: package dependencies only  (Layer 3 of 3)
 #
 # Upstream reference: coco-podvm-scripts/scripts/coco/podvm/script-disk-mods.sh
-# Deviations from upstream and rationale: rhel10-experimental/UPSTREAM_DEVIATIONS.md
+# Deviations from upstream and rationale: UPSTREAM_DEVIATIONS.md
 #   Key deviation: no kernel install, no UKI copy, no BOOTX64.CSV write (#6)
 #
 # This script runs inside virt-customize as part of the coco-podvm container

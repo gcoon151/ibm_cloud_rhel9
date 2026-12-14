@@ -6,7 +6,7 @@
 # The overlay is NOT a releasable image (verity hash no longer matches; boot entry rewritten) and is deleted on exit.
 # Real verification = full build (build-rhel10-overlay.sh HARDENED=1) + cis-scan.sh, then IBM Cloud.
 #
-# Usage: CIS_LEVEL=1..4 bash rhel10-experimental/scripts/cis-dev-loop.sh [base.qcow2]   (tiers cumulative; see cis-harden.sh)    (default: newest rhel10-hardened-*.qcow2)
+# Usage: CIS_LEVEL=1..4 bash rhel10/scripts/cis-dev-loop.sh [base.qcow2]   (tiers cumulative; see cis-harden.sh)    (default: newest rhel10-hardened-*.qcow2)
 # Output: cis_results/cis-dev-<tag>/{summary.txt,failures.tsv,...}; harden log $HLOG
 # Parallel: run several at once with different CIS_LEVEL / CIS_TAG (each gets its own overlay, logs, port, results dir).
 # Time:   stage 1 ~1 min, stage 2 ~5 min
@@ -53,4 +53,4 @@ guestfish --ro -a "$DEV" -i sh 'cat /boot/loader/entries/*.conf' 2>/dev/null | g
     || { echo "ERROR: verity bypass sed did not apply" >&2; exit 1; }
 
 echo "--- stage 2: boot + scan ---"
-bash "${REPO_ROOT}/rhel10-experimental/scripts/cis-scan.sh" "$DEV"
+bash "${REPO_ROOT}/rhel10/scripts/cis-scan.sh" "$DEV"

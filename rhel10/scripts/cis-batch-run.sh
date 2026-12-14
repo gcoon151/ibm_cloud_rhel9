@@ -5,7 +5,7 @@
 # DEV ONLY: nothing here is a releasable image.
 #
 # Usage (on the build host, from the repo root):
-#   bash rhel10-experimental/scripts/cis-batch-run.sh <standard-base.qcow2> [batch ...]
+#   bash rhel10/scripts/cis-batch-run.sh <standard-base.qcow2> [batch ...]
 #   default batches: none cfg logs tmp fw sha1
 # Base MUST be a standard (pre-hardening) image: cis-dev-loop.sh re-applies cis-harden.sh to whatever it is given.
 # Output: cis_results/cis-dev-b-<batch>/tenable-eq.txt, logs in cis_results/batch-<batch>.log, summary in cis_results/batch-summary.txt
@@ -19,7 +19,7 @@ cd "$REPO_ROOT"; mkdir -p cis_results
 pids=()
 for b in "${BATCHES[@]}"; do
     CIS_LEVEL=4 CIS_TAG="b-$b" CIS_BATCHES="$b" CIS_TENABLE=1 CIS_SKIP_OSCAP=1 CIS_MEM=3072 \
-        bash rhel10-experimental/scripts/cis-dev-loop.sh "$BASE" > "cis_results/batch-$b.log" 2>&1 &
+        bash rhel10/scripts/cis-dev-loop.sh "$BASE" > "cis_results/batch-$b.log" 2>&1 &
     pids+=($!)
     sleep 20   # stagger: libguestfs appliance start + subscription-manager register
 done

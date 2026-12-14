@@ -11,7 +11,7 @@ fixes something we worked around, REMOVE the entry. The ip-path bug (previously 
 deviation #16) is not here because it was a bug we fixed to match upstream — not a deviation.
 
 IBM modifications to upstream files live in:
-- `rhel10-experimental/scripts/patches/` — `verity.sh`, `coco-components.sh`
+- `rhel10/scripts/patches/` — `verity.sh`, `coco-components.sh`
 - `ibm_cloud_rhel9/scripts/coco/podvm/` — `podvm_maker.sh`, `example_run.sh`, `script-disk-mods.sh`
 
 `build-rhel10-overlay.sh` Step 2 copies these over the upstream clone on every build.
@@ -23,10 +23,10 @@ IBM modifications to upstream files live in:
 | File | Upstream path | Our path | Audited |
 |------|--------------|----------|---------|
 | `example_run.sh` | `coco-podvm-scripts/example_run.sh` | `ibm_cloud_rhel9/scripts/coco/podvm/example_run.sh` | ✅ 2026-10-07 |
-| `coco-components.sh` | `coco-podvm-scripts/scripts/coco/coco-components.sh` | `rhel10-experimental/scripts/patches/coco-components.sh` | ✅ 2026-10-07 |
+| `coco-components.sh` | `coco-podvm-scripts/scripts/coco/coco-components.sh` | `rhel10/scripts/patches/coco-components.sh` | ✅ 2026-10-07 |
 | `podvm_maker.sh` | `coco-podvm-scripts/scripts/coco/podvm/podvm_maker.sh` | `ibm_cloud_rhel9/scripts/coco/podvm/podvm_maker.sh` | ✅ 2026-10-07 |
 | `script-disk-mods.sh` | `coco-podvm-scripts/scripts/coco/podvm/script-disk-mods.sh` | `ibm_cloud_rhel9/scripts/coco/podvm/script-disk-mods.sh` | ✅ 2026-10-07 |
-| `verity.sh` | `coco-podvm-scripts/scripts/verity/verity.sh` | `rhel10-experimental/scripts/patches/verity.sh` | ✅ 2026-10-07 |
+| `verity.sh` | `coco-podvm-scripts/scripts/verity/verity.sh` | `rhel10/scripts/patches/verity.sh` | ✅ 2026-10-07 |
 | `get-artifacts.sh` | `coco-podvm-scripts/scripts/coco/podvm/get-artifacts.sh` | `ibm_cloud_rhel9/scripts/coco/podvm/get-artifacts.sh` | ✅ 2026-10-07 — **identical** |
 
 ---
@@ -68,7 +68,7 @@ IBM modifications to upstream files live in:
 | W | `cis-harden.sh` (batches `cfg logs tmp fw sha1 jlog rsys zone`), `build-rhel10-overlay.sh` base choice | 2026-11-19/20 Tenable-driven image changes (see section "CIS: Tenable-driven additions"); hardened builds start from `rhel10-grub-base-jr-20261026.qcow2` | Tenable CIS RHEL 10 v1.0.1 L1 scan of `rhel10-hardened-2026111817` had 16 FAILED | Tenable findings return. Open and waived: #2/#11 (kata runtime files), #12/#16 (IPv4 forwarding) |
 | X | `verify-qcow2.sh` (gate [5e]), `helpers/rebuild-base-rhel10.sh`, `patches/verity.sh` | `[5e]` asserts the Tenable fixes on the finished image (tier-aware); `cis-tenable-check.sh` replays Tenable's commands in a booted guest; boot mode now DEFAULTS to `grub` in `verify-qcow2.sh`, `rebuild-base-rhel10.sh` and `verity.sh` (was `uki`). UKI stays selectable with `--boot-mode uki` for RHEL 9 | RHEL 10 images are always grub (see S). A default that needs a flag gave wrong results when run by hand (2026-11-20) | Gate misreads a RHEL 10 image as UKI unless the flag is typed |
 | Y | `podvm_maker.sh`, `verify-qcow2.sh` (gate [5f]) | 2026-11-23 pen test 22948: `process-user-data.service.d/20-umask.conf` `UMask=0077`; mask `rhsmcertd`, `fwupd`, `fwupd-refresh`, `bluetooth` in all tiers; `30-chmod-peerpod.conf`, `30-entitlement-key-0600.conf`, 0600 write in `provision-uptycs.sh`. See section "Pen test 22948 image fixes" | CAA `provision.go` still writes 0644 at origin/main (2026-11-23), so `apf.json`/`auth.json` are world-readable; units are not needed on a VM | Issues #166 and #169 return; gate `[5f]` fails. Revert the drop-in when upstream writes 0600 |
-| CIS | `scripts/coco/podvm/cis-harden.sh` (new, IBM-only) + `HARDENED=1` hook in `patches/coco-components.sh` | CIS L1 Server "safe tier" hardening run via `virt-customize --run` before verity (so covered by roothash). Only when `HARDENED=1` | Upstream `coco-podvm-scripts` has no CIS hardening; Tenable/Nessus CIS scan failures (see `rhel10-experimental/NESSUS_CIS_REVIEW.md`) | Hardened image fails CIS scan items it was built to fix |
+| CIS | `scripts/coco/podvm/cis-harden.sh` (new, IBM-only) + `HARDENED=1` hook in `patches/coco-components.sh` | CIS L1 Server "safe tier" hardening run via `virt-customize --run` before verity (so covered by roothash). Only when `HARDENED=1` | Upstream `coco-podvm-scripts` has no CIS hardening; Tenable/Nessus CIS scan failures (see `docs/cis/NESSUS_CIS_REVIEW.md` (EDR workspace)) | Hardened image fails CIS scan items it was built to fix |
 
 ---
 
@@ -575,7 +575,7 @@ path is the Red Hat-endorsed alternative.
 | Component | Change |
 |---|---|
 | `helpers/rhel10-dm-root-grub.ks` | New kickstart (3 partitions: EFI C12A7328, XBOOTLDR /boot BC13C2FF, root 4F68BCE3). Packages: `kernel-core`, `grub2-efi-x64`, `shim-x64`, `grubby`, `dracut` instead of `kernel-uki-virt`. Adds `systemd-veritysetup` dracut module. Removes rescue BLS entry. Locks `shim-x64`, `grub2-efi-x64`, `grub2-common`, `kernel-core` with versionlock. |
-| `rhel10-experimental/scripts/patches/verity.sh` | Added `inject_grub_cmdline()`. When `BOOT_MODE=grub`: mounts XBOOTLDR `/boot` rw, removes rescue BLS entry, rewrites `options` line with `root=/dev/mapper/root systemd.verity_root_data=PARTUUID=<root> systemd.verity_root_hash=PARTUUID=<verity> roothash=<RH> systemd.verity_root_options=panic-on-corruption systemd.volatile=overlay`. Asserts exactly 1 BLS entry with roothash after update. Replaces `create_uki_addon()` (ukify) in the `BOOT_MODE=grub` path. |
+| `rhel10/scripts/patches/verity.sh` | Added `inject_grub_cmdline()`. When `BOOT_MODE=grub`: mounts XBOOTLDR `/boot` rw, removes rescue BLS entry, rewrites `options` line with `root=/dev/mapper/root systemd.verity_root_data=PARTUUID=<root> systemd.verity_root_hash=PARTUUID=<verity> roothash=<RH> systemd.verity_root_options=panic-on-corruption systemd.volatile=overlay`. Asserts exactly 1 BLS entry with roothash after update. Replaces `create_uki_addon()` (ukify) in the `BOOT_MODE=grub` path. |
 | `scripts/coco/podvm/podvm_maker.sh` | Removed `tpm2_pcrextend 8:sha256=...` ExecStartPost from `process-user-data` drop-in. IBM TDX has no vTPM (`/dev/tpm*` absent); call failed every boot. Initdata binding on IBM TDX is via MRCONFIGID/RTMR3 (not PCR8). |
 | `scripts/coco/podvm/example_run.sh` | Added `BOOT_MODE` passthrough to container (`-e BOOT_MODE`). |
 | `scripts/verify-qcow2.sh` | Added `--boot-mode grub` flag. Checks [2]/[3]/[4] are now boot-mode-aware: grub mode checks XBOOTLDR GUID, shimx64+grubx64 presence, 1 BLS entry with roothash=/systemd.verity_root_data=/root=/dev/mapper/root. |
@@ -635,7 +635,7 @@ deviations. The grub base image and kickstart remain available as a fallback.
 
 ### CIS: Tenable-driven additions (2026-11-19 / 2026-11-20) — every change, with its batch name
 
-Source: Tenable "CIS Red Hat Enterprise Linux 10 v1.0.1 L1 Server" scan of `rhel10-hardened-2026111817` (16 FAILED). Evidence and finding numbers: `docs/TENABLE_CIS_AUDIT_FINDINGS_2026-11-19.md`. Each group is a "batch" in `cis-harden.sh` (`/tmp/cis-batches`; default `all`) so `rhel10-experimental/scripts/cis-batch-run.sh` can pin a regression to one group. Verified locally with `cis-tenable-check.sh` (re-runs Tenable's own commands and regexes, plus runtime-regression checks) and gate `[5e]` of `verify-qcow2.sh`.
+Source: Tenable "CIS Red Hat Enterprise Linux 10 v1.0.1 L1 Server" scan of `rhel10-hardened-2026111817` (16 FAILED). Evidence and finding numbers: `docs/TENABLE_CIS_AUDIT_FINDINGS_2026-11-19.md`. Each group is a "batch" in `cis-harden.sh` (`/tmp/cis-batches`; default `all`) so `rhel10/scripts/cis-batch-run.sh` can pin a regression to one group. Verified locally with `cis-tenable-check.sh` (re-runs Tenable's own commands and regexes, plus runtime-regression checks) and gate `[5e]` of `verify-qcow2.sh`.
 
 | Batch | Finding(s) | Change in the image | Reason / risk |
 |---|---|---|---|
@@ -652,8 +652,8 @@ Build chain change: hardened builds for this fix start from `rhel10-grub-base-jr
 
 **Tooling changes (not in the image, but they decide whether an image is accepted):**
 - `scripts/verify-qcow2.sh` gate `[5e]` (new): asserts each Tenable fix on the finished image, tier-aware, including that `systemd` and `systemd-journal-remote` have the same version-release (Lesson 94). Two probes were wrong at first (`bc` is not in the guest; firewalld writes `destination address=".." invert="True"`), fixed in `f6cb0de`.
-- Boot mode default is now `grub` in `verify-qcow2.sh`, `helpers/rebuild-base-rhel10.sh` and `rhel10-experimental/scripts/patches/verity.sh` (was `uki`), `e1c8801`. RHEL 10 is always grub; UKI is RHEL 9 only (`--boot-mode uki`).
-- `rhel10-experimental/scripts/cis-tenable-check.sh`, `cis-dev-loop.sh` (`CIS_BATCHES`, `CIS_TENABLE`, `CIS_SKIP_OSCAP`), `cis-batch-run.sh`, `cis-scan.sh` (runs `firewall-cmd --add-service=ssh` at runtime in its throw-away overlay only; it is not in the image).
+- Boot mode default is now `grub` in `verify-qcow2.sh`, `helpers/rebuild-base-rhel10.sh` and `rhel10/scripts/patches/verity.sh` (was `uki`), `e1c8801`. RHEL 10 is always grub; UKI is RHEL 9 only (`--boot-mode uki`).
+- `rhel10/scripts/cis-tenable-check.sh`, `cis-dev-loop.sh` (`CIS_BATCHES`, `CIS_TENABLE`, `CIS_SKIP_OSCAP`), `cis-batch-run.sh`, `cis-scan.sh` (runs `firewall-cmd --add-service=ssh` at runtime in its throw-away overlay only; it is not in the image).
 - `scripts/get-serial-console.py` (EDR repo, not this repo): retries the console attach until the stream deadline instead of 6 x 5 s. Needed for `test-podvm.sh` test 9 to see early-boot lines on a new VSI.
 
 **Images produced with these changes (2026-11-20):**
@@ -686,7 +686,7 @@ Build chain change: hardened builds for this fix start from `rhel10-grub-base-jr
 
 **Upstream `coco-components.sh`**: single `virt-customize` with script-disk-mods, payload/pause/luks tarballs, `podvm_maker.sh`. No EDR.
 
-**Ours** (`rhel10-experimental/scripts/patches/coco-components.sh`): adds `--copy-in` of `uptycs-complete.tar.gz`, `provision-uptycs.sh`, `uptycs-osquery.service` to `/tmp/` and `--run install-uptycs.sh` after `podvm_maker.sh`. Hard-fails before virt-customize if any of the four files is missing from `ARTIFACTS_FOLDER`.
+**Ours** (`rhel10/scripts/patches/coco-components.sh`): adds `--copy-in` of `uptycs-complete.tar.gz`, `provision-uptycs.sh`, `uptycs-osquery.service` to `/tmp/` and `--run install-uptycs.sh` after `podvm_maker.sh`. Hard-fails before virt-customize if any of the four files is missing from `ARTIFACTS_FOLDER`.
 
 **Staging**: `build-rhel10-overlay.sh` Step 2 copies `edr/uptycs-complete.tar.gz` (resolved symlink, produced by `scripts/openshift extract-uptycs`) and the three scripts into `coco-podvm-scripts/scripts/coco/podvm/` *after* the stale-tarball cleanup. Step 5e verifies binaries, cert, unit, enablement symlink, `/etc/osquery` symlink and `/UPTYCS_INSTALL_SUCCESS` in the finished QCOW2; Step 5c checks `/usr/bin/osqueryd` is `bin_t`.
 
@@ -822,7 +822,7 @@ Re-check DES1-DES3 and the tracker whenever `PAYLOAD_TAG` changes, and at least 
 |---|---|
 | **Exit type** | Keep (our boot cmdline uses `systemd.volatile=overlay`; upstream does not) |
 | **What upstream does** | `dnf update` inside the virt-customize appliance lets kernel-install run dracut in host-only mode |
-| **What we do** | `rhel10-experimental/scripts/patches/coco-components.sh` writes `/etc/dracut.conf.d/91-podvm-generic.conf` (`hostonly=no`, `add_drivers+=" overlay "`) BEFORE the update, then runs `dracut -f --regenerate-all` AFTER it, before verity/roothash stamping |
+| **What we do** | `rhel10/scripts/patches/coco-components.sh` writes `/etc/dracut.conf.d/91-podvm-generic.conf` (`hostonly=no`, `add_drivers+=" overlay "`) BEFORE the update, then runs `dracut -f --regenerate-all` AFTER it, before verity/roothash stamping |
 | **Why** | rhel10-2026111814 booted to emergency mode in IBM Cloud: the host-only initramfs had no `overlay.ko`, so `systemd-volatile-root` failed in the initrd |
 | **Gates** | `scripts/verify-qcow2.sh` asserts `overlay.ko` is in the initramfs and gate [7] boots the image in QEMU; `build-rhel10-overlay.sh` Step 5 fails the build if gate [7] did not report a passing boot |
 | **Revert condition** | Drop the config if the cmdline stops using `systemd.volatile=overlay`, or if the initramfs is built outside the appliance |
