@@ -297,6 +297,16 @@ if [ "$LEVEL" -ge 2 ]; then
     authselect list 2>/dev/null | grep -q 'custom/hardening' || authselect create-profile hardening -b local >/dev/null
     authselect select custom/hardening with-faillock with-pwhistory without-nullok --force >/dev/null
     authselect check >/dev/null
+    # SSG accounts_password_pam_pwquality_{system,password}_auth want control "required"; the local template ships "requisite".
+    # Edit the custom profile templates (authselect regenerates /etc/pam.d from them) and assert the result.
+    for f in system-auth password-auth; do
+        sed -i -E 's/^(password[[:space:]]+)requisite([[:space:]]+pam_pwquality\.so)/\1required  \2/' /etc/authselect/custom/hardening/$f
+    done
+    authselect apply-changes >/dev/null
+    authselect check >/dev/null
+    for f in system-auth password-auth; do
+        grep -qE '^password[[:space:]]+required[[:space:]]+pam_pwquality\.so' /etc/pam.d/$f || { echo "ERROR: /etc/pam.d/$f pam_pwquality is not 'required'" >&2; exit 1; }
+    done
     cat > /etc/security/pwquality.conf <<'EOF'
 minlen = 15
 minclass = 4

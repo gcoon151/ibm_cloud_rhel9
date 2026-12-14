@@ -153,6 +153,7 @@ umount /mnt/rootview
 subscription-manager register --org="$ORG_ID" --activationkey="$ACTIVATION_KEY" --force 2>&1 | sed -E 's/(activationkey=)[^ ]+/\1***/' | tail -2
 subscription-manager status | grep -q 'Overall Status: Registered' || { echo "ERROR: not registered"; exit 12; }
 dnf install -y openscap-scanner scap-security-guide >/root/dnf.out 2>&1 || { tail -5 /root/dnf.out; echo "ERROR: dnf install failed"; exit 13; }
+echo "SSG_VERSION=$(rpm -q scap-security-guide)"
 DS=/usr/share/xml/scap/ssg/content/ssg-rhel10-ds.xml
 [ -f "$DS" ] || { echo "ERROR: $DS missing"; exit 14; }
 oscap xccdf eval --profile "$PROFILE" --results /root/results.xml --report /root/report.html "$DS" >/root/oscap.out 2>&1
